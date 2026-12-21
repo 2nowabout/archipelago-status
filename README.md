@@ -2,6 +2,8 @@
 
 A status client for a self-hosted Archipelago server.
 
+THIS HAS BEEN CREATED WITH AI AND ONLY TESTED IF IT WORKS. USE AT YOUR OWN RISK.
+
 The official website tracker shows every player's checks, but that page needs WebHost. A plain `MultiServer` does not serve it. Archipelago Status opens the standard Archipelago client window, the same kind of window as the Text Client and Universal Tracker. Connect in that window, then open the **Tracker** tab to see every player's checks done, total checks, completion percentage, and DeathLink deaths.
 
 Connect with any slot name from the room. The Tracker tab lists every player, including people who are offline.
