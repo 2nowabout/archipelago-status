@@ -55,6 +55,39 @@ def parse_archipelago_uri(uri: str) -> dict[str, str]:
     return {"server": server, "slot": slot, "password": password}
 
 
+def load_death_record(path: Path, seed_name: str, board: StatusBoard) -> dict[str, int]:
+    if not seed_name or not path.is_file():
+        return {}
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    record = stored.get(seed_name) or {}
+    if isinstance(record, dict) and "counts" in record:
+        board.seen_deaths.update(str(stamp) for stamp in record.get("seen") or [])
+        counts = record.get("counts") or {}
+    else:
+        counts = record
+    return {str(name): int(value) for name, value in counts.items()}
+
+
+def save_death_record(path: Path, seed_name: str, board: StatusBoard) -> None:
+    if not seed_name:
+        return
+    stored = {}
+    if path.is_file():
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            stored = {}
+    stored[seed_name] = {
+        "counts": board.death_counts(),
+        "seen": sorted(board.seen_deaths),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
+
+
 def _looks_public(host: str) -> bool:
     name = host.split(":", 1)[0].lower()
     return name not in {"localhost", "127.0.0.1", "::1"} and not name.startswith("192.168.") and not name.startswith("10.")
@@ -326,35 +359,10 @@ class StatusSession:
         self._save_deaths()
 
     def _load_deaths(self) -> dict[str, int]:
-        if not self.seed_name or not self.death_store.is_file():
-            return {}
-        try:
-            stored = json.loads(self.death_store.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return {}
-        record = stored.get(self.seed_name) or {}
-        if isinstance(record, dict) and "counts" in record:
-            self.board.seen_deaths.update(str(stamp) for stamp in record.get("seen") or [])
-            counts = record.get("counts") or {}
-        else:
-            counts = record
-        return {str(name): int(value) for name, value in counts.items()}
+        return load_death_record(self.death_store, self.seed_name, self.board)
 
     def _save_deaths(self) -> None:
-        if not self.seed_name:
-            return
-        stored = {}
-        if self.death_store.is_file():
-            try:
-                stored = json.loads(self.death_store.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                stored = {}
-        stored[self.seed_name] = {
-            "counts": self.board.death_counts(),
-            "seen": sorted(self.board.seen_deaths),
-        }
-        self.death_store.parent.mkdir(parents=True, exist_ok=True)
-        self.death_store.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
+        save_death_record(self.death_store, self.seed_name, self.board)
 
     def _apply_connected(self, packet: dict) -> None:
         self._slot_info = packet.get("slot_info") or {}

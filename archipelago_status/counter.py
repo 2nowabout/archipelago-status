@@ -12,7 +12,7 @@ async def run_counter(server: str, slot: str, password: str = "") -> None:
     session = StatusSession(publish_deaths=True)
     await session.connect(server, slot, password)
     print(f"Death counter connected to {session.server} as {session.slot}.")
-    print("Leave this running while the room is up. The status page reads the count from the server.")
+    print("Leave this running while the room is up. The status client reads the count from the server.")
     try:
         while True:
             await asyncio.sleep(5)

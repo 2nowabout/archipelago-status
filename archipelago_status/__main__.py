@@ -1,5 +1,5 @@
-from .app import launch_app
+from .client import launch_status_client
 
 
 if __name__ == "__main__":
-    launch_app()
+    launch_status_client()

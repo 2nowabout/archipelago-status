@@ -215,6 +215,11 @@ def _player_fields(player) -> tuple[int, int, str, str]:
 def _slot_fields(info) -> tuple[str, str, int]:
     if isinstance(info, dict):
         return str(info.get("name") or ""), str(info.get("game") or ""), int(info.get("type", 1))
+    name = getattr(info, "name", None)
+    game = getattr(info, "game", None)
+    slot_type = getattr(info, "type", None)
+    if name is not None or game is not None or slot_type is not None:
+        return str(name or ""), str(game or ""), int(1 if slot_type is None else slot_type)
     if isinstance(info, (list, tuple)) and len(info) >= 3:
         return str(info[0] or ""), str(info[1] or ""), int(info[2])
     return "", "", 1
@@ -224,6 +229,9 @@ def render_message(parts: list[dict], slot_names: dict[int, str] | None = None) 
     names = slot_names or {}
     chunks: list[str] = []
     for part in parts:
+        if not isinstance(part, dict):
+            chunks.append(str(part))
+            continue
         kind = part.get("type") or "text"
         text = part.get("text") or ""
         if kind == "player_id":

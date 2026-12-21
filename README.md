@@ -1,10 +1,10 @@
 # Archipelago Status
 
-A status board for a self-hosted Archipelago server.
+A status client for a self-hosted Archipelago server.
 
-The official website tracker shows every player's checks, but that page needs WebHost. A plain `MultiServer` does not serve it. Archipelago Status connects to your room and shows the same kind of progress for every player: checks done, total checks for that game, and a completion percentage. It also counts DeathLink deaths.
+The official website tracker shows every player's checks, but that page needs WebHost. A plain `MultiServer` does not serve it. Archipelago Status opens the standard Archipelago client window, the same kind of window as the Text Client and Universal Tracker. Connect in that window, then open the **Tracker** tab to see every player's checks done, total checks, completion percentage, and DeathLink deaths.
 
-Connect with any slot name from the room. The board lists every player, including people who are offline.
+Connect with any slot name from the room. The Tracker tab lists every player, including people who are offline.
 
 ## What it shows
 
@@ -12,17 +12,15 @@ Connect with any slot name from the room. The board lists every player, includin
 - Checks done and total checks for each game, plus a completion percentage
 - Whether each player is connected or offline
 - Deaths per player, and a total for the room
-- An OBS overlay with a transparent background
 
 ## Requirements
 
-- Python 3
-- Archipelago 0.5.0 or newer, for the launcher install
+- Archipelago 0.6.2 or newer
 - A self-hosted Archipelago server
 
-The status client uses only the Python standard library.
+Open the client from the Archipelago Launcher. That install already includes the client window.
 
-## Install the status client
+## Install
 
 A built APWorld is already in `dist/archipelago_status.apworld`. To rebuild it:
 
@@ -36,43 +34,39 @@ Put `dist/archipelago_status.apworld` in your Archipelago custom worlds folder:
 - Linux AppImage: `~/Archipelago/worlds/`
 - Linux, if Archipelago is in a folder you can write to: the `custom_worlds` folder next to the launcher
 
-Restart the Archipelago Launcher and open **Archipelago Status**.
-
-You can also run it from this folder without the launcher:
-
-```bash
-python3 -m archipelago_status
-```
+If an older `archipelago_status.apworld` is already installed, install this one over it. This build is version 1.2.0, so Archipelago loads it instead of 1.0.0. Restart the Archipelago Launcher, then open **Archipelago Status**.
 
 ## Use
 
 1. Start your Archipelago server.
-2. Open **Archipelago Status**.
-3. Enter the server address, for example `localhost:38281`.
-4. Enter any slot name from the room, and the room password if the room has one.
-5. Click **Connect**.
+2. Open **Archipelago Status** from the launcher. The standard client window opens.
+3. Enter the server address in the bar at the top, for example `localhost:38281`, and click **Connect**.
+4. When the client asks, enter any slot name from the room in the command box. If the room has a password, enter that too.
+5. Open the **Tracker** tab to see every player.
 
-The slot name is only used to join the room. The page still lists every player.
+The slot name is only used to join the room. The Tracker tab still lists every player.
 
-For OBS, add a Browser Source pointed at the overlay URL printed in the terminal, usually `http://127.0.0.1:38282/overlay`. The status page also links to that overlay.
+You can also type the slot name in the server bar as `SlotName@localhost:38281`.
 
 ## Deaths and reconnects
 
 Deaths are counted from DeathLink. The status client joins with the DeathLink tag so it can hear those events, and it does not send deaths of its own. A death is counted only when that player's game sends DeathLink.
 
-Check counts come back from the server after a reconnect. If the connection drops, the status client reconnects on its own.
+Check counts come back from the server after a reconnect. If the connection drops, the client reconnects on its own.
 
-Archipelago does not store deaths by itself. To keep counting while the status page is closed, run the counter on the server machine and leave it running:
+Archipelago does not store deaths by itself. To keep counting while the status client is closed, run the counter on the server machine and leave it running:
 
 ```bash
 python3 -m archipelago_status.counter --server 127.0.0.1:38281 --slot YourSlotName
 ```
 
-Add `--password` if the room has one. The counter saves the death count in the room, and the status page reads it when you connect. Start the counter again after a server restart. Deaths that happen while both the counter and the status page are closed are still missed.
+Add `--password` if the room has one. The counter saves the death count in the room, and the status client reads it when you connect. Start the counter again after a server restart. Deaths that happen while both the counter and the status client are closed are still missed.
+
+The counter is a command-line program. It does not open the client window.
 
 ## How it works
 
-The client joins as a tracker, so it does not send location checks. It asks the server for `!status`, which already contains every player's checked and total locations, then updates the board as new checks come in.
+The client joins as a tracker, so it does not send location checks. It asks the server for `!status`, which already contains every player's checked and total locations, then updates the Tracker tab as new checks come in.
 
 ## Tests
 
