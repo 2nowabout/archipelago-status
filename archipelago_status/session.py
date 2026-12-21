@@ -13,7 +13,6 @@ from .websocket_client import WebSocketClient, WebSocketError
 
 
 CLIENT_VERSION = {"class": "Version", "major": 0, "minor": 6, "build": 8}
-STATUS_INTERVAL = 5.0
 DEFAULT_DEATH_STORE = Path.home() / ".local" / "share" / "archipelago-status" / "deaths.json"
 DEATH_KEY = "archipelago_status_deaths"
 
@@ -202,6 +201,7 @@ class StatusSession:
             errors = ", ".join(connected.get("errors") or ["connection refused"])
             raise SessionError(_explain_refusal(errors))
         self._apply_connected(connected)
+        self.board.clear_checks()
         self.board.apply_death_counts(self._load_deaths())
         self.connected = True
         self.error = ""
@@ -216,7 +216,6 @@ class StatusSession:
 
     async def _run(self) -> None:
         assert self._socket is not None
-        refresher = asyncio.create_task(self._refresh_loop())
         try:
             while True:
                 for packet in await self._next_packets():
@@ -231,7 +230,6 @@ class StatusSession:
                 self.error = "Connection lost, reconnecting..."
                 self._reconnect_task = asyncio.create_task(self._reconnect())
         finally:
-            refresher.cancel()
             await self._close_socket()
 
     async def _reconnect(self) -> None:
@@ -248,12 +246,6 @@ class StatusSession:
                 self.reconnecting = True
                 self.error = f"Reconnecting: {exc}"
                 await self._close_socket()
-
-    async def _refresh_loop(self) -> None:
-        while self.connected:
-            await asyncio.sleep(STATUS_INTERVAL)
-            if self.connected:
-                await self._request_status()
 
     async def _handle(self, packet: dict) -> None:
         cmd = packet.get("cmd")
@@ -278,23 +270,18 @@ class StatusSession:
         if "Player Status on team" in text:
             async with self._lock:
                 self._awaiting_status = False
-                if self._status_dirty:
-                    self._status_dirty = False
-                    await self._request_status()
-                    return
                 self.board.apply_status_text(text)
                 self._status_ready.set()
             return
         if kind == "ItemSend":
             item = packet.get("item") or {}
-            location = int(item.get("location") or 0)
-            finder = int(item.get("player") or 0)
+            location = int(item.get("location") or 0) if isinstance(item, dict) else int(getattr(item, "location", 0) or 0)
+            finder = int(item.get("player") or 0) if isinstance(item, dict) else int(getattr(item, "player", 0) or 0)
             if location > 0 and finder:
-                self.board.note_check(finder)
-                self._status_dirty = True
-        elif kind in {"Release", "Collect", "Goal"}:
-            self._status_dirty = True
-            await self._request_status()
+                if self._status_ready.is_set():
+                    self.board.note_check(finder, location)
+                else:
+                    self.board.remember_check(finder, location)
 
     async def _handle_bounce(self, packet: dict) -> None:
         tags = packet.get("tags") or []

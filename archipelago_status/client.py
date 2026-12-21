@@ -9,8 +9,6 @@ from .gui import build_status_manager
 from .session import DEATH_KEY, DEFAULT_DEATH_STORE, load_death_record, save_death_record
 from .status import StatusBoard, render_message
 
-STATUS_INTERVAL = 5.0
-
 
 def launch_status_client(*args: str) -> None:
     import colorama
@@ -38,7 +36,6 @@ async def main(args: Namespace) -> None:
     ctx.server_task = asyncio.create_task(server_loop(ctx), name="server loop")
     ctx.run_gui()
     ctx.run_cli()
-    ctx.status_task = asyncio.create_task(ctx.status_loop(), name="status refresh")
     await ctx.exit_event.wait()
     await ctx.shutdown()
 
@@ -57,8 +54,8 @@ def _context_class():
             self.board = StatusBoard()
             self.death_store = DEFAULT_DEATH_STORE
             self.status_message = "Enter the server address, then connect."
-            self.status_task: asyncio.Task | None = None
             self._awaiting_status = False
+            self._status_ready = False
 
         def make_gui(self):
             return build_status_manager()
@@ -83,17 +80,14 @@ def _context_class():
             elif cmd == "SetReply" and args.get("key") == DEATH_KEY:
                 self._apply_server_deaths(args.get("value"))
 
-        async def status_loop(self) -> None:
-            while not self.exit_event.is_set():
-                await asyncio.sleep(STATUS_INTERVAL)
-                if self.slot and self.server and not self._awaiting_status:
-                    await self._request_status()
-
         def _on_connected(self, args: dict) -> None:
             seed_name = self.server_seed_name or ""
             if seed_name and self.board.players and seed_name != getattr(self, "_loaded_seed", ""):
                 self.board.clear_deaths()
             self._loaded_seed = seed_name
+            self.board.clear_checks()
+            self._status_ready = False
+            self._awaiting_status = False
             self._refresh_roster(args.get("players"), args.get("slot_info") or self.slot_info)
             slot = int(args.get("slot") or 0)
             player = self.board.players.get(slot)
@@ -130,19 +124,38 @@ def _context_class():
             await asyncio.sleep(6)
             if self._awaiting_status:
                 self._awaiting_status = False
+                self._status_ready = True
                 if not any(player.total for player in self.board.players.values()):
                     self.status_message = "Connected, but the server did not return check counts for every player."
 
         def _on_print(self, args: dict) -> None:
             text = render_message(args.get("data") or [], self._slot_names())
+            kind = args.get("type")
             if "Player Status on team" not in text:
-                if args.get("type") == "ItemSend":
+                if kind == "ItemSend":
                     location, finder = _item_check(args.get("item"))
                     if location > 0 and finder:
-                        self.board.note_check(finder)
+                        if self._status_ready:
+                            self.board.note_check(finder, location)
+                            self._refresh_status_message()
+                        else:
+                            self.board.remember_check(finder, location)
+                elif kind in {"Join", "Part"}:
+                    slot = int(args.get("slot") or 0)
+                    if slot:
+                        self.board.note_presence(slot, kind == "Join")
+                elif kind == "Goal":
+                    slot = int(args.get("slot") or 0)
+                    player = self.board.players.get(slot)
+                    if player:
+                        player.finished = True
                 return
             self._awaiting_status = False
+            self._status_ready = True
             self.board.apply_status_text(text)
+            self._refresh_status_message()
+
+        def _refresh_status_message(self) -> None:
             snapshot = self.board.snapshot()["overall"]
             self.status_message = (
                 f"Connected. {snapshot['percent']:.1f}% "

@@ -86,6 +86,17 @@ class StatusBoardTests(unittest.TestCase):
         self.assertEqual(by_name["LobosNR"]["deaths"], 1)
         self.assertEqual(board.snapshot()["overall"]["deaths"], 2)
 
+    def test_later_checks_count_once_per_location(self):
+        board = StatusBoard()
+        board.set_roster(
+            [{"team": 0, "slot": 2, "alias": "LobosNR", "name": "LobosNR"}],
+            {"2": {"name": "LobosNR", "game": "A Link to the Past", "type": 1}},
+        )
+        board.apply_status_text("LobosNR has 1 connection. (10/319)")
+        self.assertTrue(board.note_check(2, 50))
+        self.assertFalse(board.note_check(2, 50))
+        self.assertEqual(board.snapshot()["players"][0]["checked"], 11)
+
     def test_render_message_joins_parts(self):
         text = render_message([{"text": "Player Status on team 0:\n"}, {"type": "player_id", "text": "1"}], {1: "Aggy"})
         self.assertEqual(text, "Player Status on team 0:\nAggy")

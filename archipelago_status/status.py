@@ -56,6 +56,7 @@ class StatusBoard:
     players: dict[int, PlayerChecks] = field(default_factory=dict)
     names: dict[str, int] = field(default_factory=dict)
     seen_deaths: set[str] = field(default_factory=set)
+    seen_checks: set[tuple[int, int]] = field(default_factory=set)
 
     def set_roster(self, players: list, slot_info: dict, team: int = 0) -> None:
         """Keep every player slot on this team, including people who are offline."""
@@ -157,13 +158,35 @@ class StatusBoard:
             player.deaths = 0
         self.seen_deaths.clear()
 
-    def note_check(self, slot: int) -> None:
+    def note_check(self, slot: int, location: int | None = None) -> bool:
         player = self.players.get(slot)
         if player is None:
-            return
+            return False
+        if location is not None:
+            key = (slot, location)
+            if key in self.seen_checks:
+                return False
+            self.seen_checks.add(key)
         player.checked += 1
         if player.total and player.checked > player.total:
             player.checked = player.total
+        return True
+
+    def remember_check(self, slot: int, location: int) -> None:
+        if location > 0:
+            self.seen_checks.add((slot, location))
+
+    def clear_checks(self) -> None:
+        self.seen_checks.clear()
+
+    def note_presence(self, slot: int, connected: bool) -> None:
+        player = self.players.get(slot)
+        if player is None:
+            return
+        if connected:
+            player.connections = max(player.connections, 1)
+        else:
+            player.connections = 0
 
     def snapshot(self) -> dict:
         players = [self.players[slot].as_dict() for slot in sorted(self.players)]

@@ -34,7 +34,7 @@ Put `dist/archipelago_status.apworld` in your Archipelago custom worlds folder:
 - Linux AppImage: `~/Archipelago/worlds/`
 - Linux, if Archipelago is in a folder you can write to: the `custom_worlds` folder next to the launcher
 
-If an older `archipelago_status.apworld` is already installed, install this one over it. This build is version 1.2.0, so Archipelago loads it instead of 1.0.0. Restart the Archipelago Launcher, then open **Archipelago Status**.
+If an older `archipelago_status.apworld` is already installed, install this one over it. This build is version 1.3.0, so Archipelago loads it instead of an older copy. Restart the Archipelago Launcher, then open **Archipelago Status**.
 
 ## Use
 
@@ -66,7 +66,7 @@ The counter is a command-line program. It does not open the client window.
 
 ## How it works
 
-The client joins as a tracker, so it does not send location checks. It asks the server for `!status`, which already contains every player's checked and total locations, then updates the Tracker tab as new checks come in.
+The client joins as a tracker, so it does not send location checks. It asks the server for `!status` once after connecting, which fills in every player's checked and total locations. After that it listens for item-send events and adds each new check to that player's count.
 
 ## Tests
 
